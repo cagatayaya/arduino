@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coin Dash (8-bit demo)</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        font-family: "Press Start 2P", system-ui, sans-serif;
+        background: #14141a;
+        color: #f0f0f0;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+      }
+      .card {
+        background: #1c1c24;
+        padding: 20px 24px;
+        border-radius: 12px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+        text-align: center;
+      }
+      canvas {
+        border: 4px solid #2c2c3a;
+        image-rendering: pixelated;
+        margin-top: 12px;
+      }
+      .hud {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 12px;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+      }
+      .hint {
+        margin-top: 10px;
+        font-size: 10px;
+        opacity: 0.7;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Coin Dash</h1>
+      <p>Para topla, slime'lara çarpma!</p>
+      <canvas id="game" width="320" height="240"></canvas>
+      <div class="hud">
+        <span id="score">Skor: 0</span>
+        <span id="status">Oyun hazır</span>
+      </div>
+      <div class="hint">WASD / Ok tuşları · R: Reset</div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+
+      const scoreEl = document.getElementById("score");
+      const statusEl = document.getElementById("status");
+
+      const WIDTH = canvas.width;
+      const HEIGHT = canvas.height;
+
+      const player = { x: WIDTH / 2, y: HEIGHT / 2, size: 10 };
+      const enemies = [];
+      let coin = spawnCoin();
+      let score = 0;
+      let gameOver = false;
+
+      function spawnCoin() {
+        return {
+          x: 10 + Math.random() * (WIDTH - 26),
+          y: 10 + Math.random() * (HEIGHT - 26),
+          size: 6,
+        };
+      }
+
+      function spawnEnemy() {
+        return {
+          x: 20 + Math.random() * (WIDTH - 40),
+          y: 20 + Math.random() * (HEIGHT - 40),
+          size: 10,
+          vx: Math.random() > 0.5 ? 1 : -1,
+          vy: Math.random() > 0.5 ? 1 : -1,
+        };
+      }
+
+      function reset() {
+        player.x = WIDTH / 2;
+        player.y = HEIGHT / 2;
+        enemies.length = 0;
+        for (let i = 0; i < 3; i += 1) {
+          enemies.push(spawnEnemy());
+        }
+        score = 0;
+        coin = spawnCoin();
+        gameOver = false;
+        statusEl.textContent = "Oyun hazır";
+      }
+
+      function intersects(a, b) {
+        return (
+          a.x < b.x + b.size &&
+          a.x + a.size > b.x &&
+          a.y < b.y + b.size &&
+          a.y + a.size > b.y
+        );
+      }
+
+      const keys = new Set();
+      window.addEventListener("keydown", (event) => {
+        keys.add(event.key.toLowerCase());
+        if (event.key.toLowerCase() === "r") {
+          reset();
+        }
+      });
+      window.addEventListener("keyup", (event) => {
+        keys.delete(event.key.toLowerCase());
+      });
+
+      function update() {
+        if (!gameOver) {
+          const speed = 2;
+          const left = keys.has("arrowleft") || keys.has("a");
+          const right = keys.has("arrowright") || keys.has("d");
+          const up = keys.has("arrowup") || keys.has("w");
+          const down = keys.has("arrowdown") || keys.has("s");
+
+          player.x += (right - left) * speed;
+          player.y += (down - up) * speed;
+          player.x = Math.max(0, Math.min(player.x, WIDTH - player.size));
+          player.y = Math.max(0, Math.min(player.y, HEIGHT - player.size));
+
+          if (intersects(player, coin)) {
+            score += 1;
+            coin = spawnCoin();
+            if (score % 3 === 0) {
+              enemies.push(spawnEnemy());
+            }
+          }
+
+          enemies.forEach((enemy) => {
+            enemy.x += enemy.vx;
+            enemy.y += enemy.vy;
+            if (enemy.x < 0 || enemy.x + enemy.size > WIDTH) {
+              enemy.vx *= -1;
+            }
+            if (enemy.y < 0 || enemy.y + enemy.size > HEIGHT) {
+              enemy.vy *= -1;
+            }
+            if (intersects(player, enemy)) {
+              gameOver = true;
+              statusEl.textContent = "Oyun bitti! R ile reset";
+            }
+          });
+        }
+      }
+
+      function draw() {
+        ctx.fillStyle = "#181820";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+        ctx.fillStyle = "#f0c84a";
+        ctx.fillRect(coin.x, coin.y, coin.size, coin.size);
+
+        ctx.fillStyle = "#50c878";
+        ctx.fillRect(player.x, player.y, player.size, player.size);
+
+        ctx.fillStyle = "#dc5050";
+        enemies.forEach((enemy) => {
+          ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size);
+        });
+
+        scoreEl.textContent = `Skor: ${score}`;
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      reset();
+      loop();
+    </script>
+  </body>
+</html>
